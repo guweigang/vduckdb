@@ -22,8 +22,8 @@ fn test_native_projection_converts_materialized_batches_once() ! {
 	mut row := i64(0)
 	mut chunks := 0
 	for {
-		mut chunk := projection.next_chunk()!
-		if chunk == unsafe { nil } { break }
+		batch := projection.next_chunk()!
+		mut chunk := batch.result or { break }
 		chunks++
 		for i in u64(0) .. chunk.row_count() {
 			assert chunk.int64(0, i) == row + 1
@@ -59,7 +59,8 @@ fn test_native_projection_distinguishes_an_empty_result_from_legacy_access() ! {
 	defer { empty.destroy() }
 	mut projection := empty.open_projection([0])!
 	defer { projection.close() }
-	assert projection.next_chunk()! == unsafe { nil }
+	batch := projection.next_chunk()!
+	assert batch.result == none
 
 	mut legacy := conn.run("SELECT 42, 'value'", [], {})!
 	defer { legacy.destroy() }

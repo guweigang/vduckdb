@@ -141,13 +141,18 @@ pub fn (result &NativeResult) open_projection(text_columns []int) !&NativeProjec
 	}
 }
 
-// next_chunk returns one converted chunk or nil at EOF. The caller owns the
-// converted result and must destroy it after use.
-pub fn (mut projection NativeProjection) next_chunk() !&NativeResult {
+pub struct NativeProjectionBatch {
+pub:
+	result ?&NativeResult
+}
+
+// next_chunk returns one converted chunk, or an empty batch at EOF. The caller
+// owns the converted result and must destroy it after use.
+pub fn (mut projection NativeProjection) next_chunk() !NativeProjectionBatch {
 	if projection.closed || projection.source.destroyed {
 		return error('DuckDB result projection is closed.')
 	}
-	if projection.next >= projection.count { return unsafe { nil } }
+	if projection.next >= projection.count { return NativeProjectionBatch{} }
 	mut chunk := projection_get_chunk(*projection.source.raw, projection.next)
 	if chunk == unsafe { nil } {
 		return error('Could not read a materialized DuckDB result chunk.')
@@ -160,7 +165,7 @@ pub fn (mut projection NativeProjection) next_chunk() !&NativeResult {
 	projection.state.read = false
 	result := projection.connection.run(projection.sql, [], {})!
 	projection.next++
-	return result
+	return NativeProjectionBatch{ result: result }
 }
 
 pub fn (mut projection NativeProjection) close() {
